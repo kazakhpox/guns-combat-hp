@@ -1,0 +1,27 @@
+# gradle
+.gradle/
+build/
+out/
+classes/
+
+# eclipse / idea / vscode
+*.launch
+.settings/
+.metadata/
+.classpath
+.project
+bin/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# minecraft runs
+run/
+run-data/
+logs/
+
+# os
+.DS_Store
+Thumbs.db

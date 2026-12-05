@@ -1,0 +1,32 @@
+{
+  "type": "melee",
+  "damage": 13,
+  "windup_ticks": 8,
+  "swing_ticks": 3,
+  "recovery_ticks": 10,
+  "range": 3.2,
+  "arc": 110,
+  "rays": 9,
+  "max_targets": 4,
+  "knockback": 0.8,
+  "headshot_multiplier": 1.5,
+  "sharp": true,
+  "heavy": true,
+  "camera_roll": 10,
+  "draw_ticks": 12,
+  "move_speed": 0.95,
+  "view": {
+    "hip_offset": [
+      0.26,
+      -0.5,
+      -0.6
+    ],
+    "hip_rotation": [
+      -22,
+      -15,
+      -12
+    ],
+    "fp_scale": 0.45,
+    "tp_scale": 0.5
+  }
+}

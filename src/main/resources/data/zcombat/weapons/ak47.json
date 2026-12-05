@@ -1,0 +1,51 @@
+{
+  "type": "gun",
+  "damage": 7,
+  "headshot_multiplier": 2.0,
+  "rpm": 600,
+  "magazine": 30,
+  "ammo": "zcombat:rifle_ammo",
+  "reload": {
+    "type": "magazine",
+    "ticks": 50
+  },
+  "draw_ticks": 14,
+  "range": 128,
+  "falloff_start": 48,
+  "min_damage_factor": 0.6,
+  "penetration": 1,
+  "penetration_factor": 0.65,
+  "knockback": 0.15,
+  "noise_radius": 48,
+  "move_speed": 0.96,
+  "accuracy": {
+    "hip": 3.5,
+    "ads": 0.8,
+    "move": 4,
+    "air": 7,
+    "bloom_per_shot": 0.45,
+    "max_bloom": 4,
+    "bloom_recovery": 0.55
+  },
+  "recoil": {
+    "pitch": 1.4,
+    "yaw": 0.6,
+    "recovery": 0.55,
+    "kick": 1.1,
+    "shake": 0.25
+  },
+  "aim": {
+    "ticks": 6,
+    "fov": 0.78
+  },
+  "view": {
+    "hip_offset": [
+      0.2,
+      -0.2,
+      -0.5
+    ],
+    "fp_scale": 0.6,
+    "ads_depth": 0.4,
+    "tp_scale": 0.55
+  }
+}

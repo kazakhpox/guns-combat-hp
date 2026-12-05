@@ -1,0 +1,279 @@
+{
+  "glock.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:glock_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "deagle.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:deagle_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "sw29.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:sw29_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "m4a4.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:m4a4_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "ak47.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:ak47_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "m249.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:m249_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "remington870.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:remington870_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "kar98k.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:kar98k_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "awp.fire": {
+    "subtitle": "subtitles.zcombat.gunshot",
+    "sounds": [
+      {
+        "name": "zcombat:awp_fire",
+        "attenuation_distance": 96
+      }
+    ]
+  },
+  "dry_fire": {
+    "sounds": [
+      {
+        "name": "zcombat:dry_fire",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "mag_out": {
+    "sounds": [
+      {
+        "name": "zcombat:mag_out",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "mag_in": {
+    "sounds": [
+      {
+        "name": "zcombat:mag_in",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "slide_release": {
+    "sounds": [
+      {
+        "name": "zcombat:slide_release",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "bolt_back": {
+    "sounds": [
+      {
+        "name": "zcombat:bolt_back",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "bolt_forward": {
+    "sounds": [
+      {
+        "name": "zcombat:bolt_forward",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "pump_back": {
+    "sounds": [
+      {
+        "name": "zcombat:pump_back",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "pump_forward": {
+    "sounds": [
+      {
+        "name": "zcombat:pump_forward",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "shell_insert": {
+    "sounds": [
+      {
+        "name": "zcombat:shell_insert",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "cylinder_open": {
+    "sounds": [
+      {
+        "name": "zcombat:cylinder_open",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "cylinder_close": {
+    "sounds": [
+      {
+        "name": "zcombat:cylinder_close",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "belt_open": {
+    "sounds": [
+      {
+        "name": "zcombat:belt_open",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "draw_gun": {
+    "sounds": [
+      {
+        "name": "zcombat:draw_gun",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "draw_blade": {
+    "sounds": [
+      {
+        "name": "zcombat:draw_blade",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "swing_light": {
+    "sounds": [
+      {
+        "name": "zcombat:swing_light",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.zcombat.swing"
+  },
+  "swing_heavy": {
+    "sounds": [
+      {
+        "name": "zcombat:swing_heavy",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.zcombat.swing"
+  },
+  "melee_hit": {
+    "sounds": [
+      {
+        "name": "zcombat:melee_hit",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.zcombat.melee_hit"
+  },
+  "blade_hit": {
+    "sounds": [
+      {
+        "name": "zcombat:blade_hit",
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.zcombat.melee_hit"
+  },
+  "shove": {
+    "sounds": [
+      {
+        "name": "zcombat:shove",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "hitmarker": {
+    "sounds": [
+      {
+        "name": "zcombat:hitmarker",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "headshot": {
+    "sounds": [
+      {
+        "name": "zcombat:headshot",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "kill_confirm": {
+    "sounds": [
+      {
+        "name": "zcombat:kill_confirm",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "bullet_impact": {
+    "sounds": [
+      {
+        "name": "zcombat:bullet_impact",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "distant_fire": {
+    "sounds": [
+      {
+        "name": "zcombat:distant_fire",
+        "attenuation_distance": 16
+      }
+    ]
+  }
+}
