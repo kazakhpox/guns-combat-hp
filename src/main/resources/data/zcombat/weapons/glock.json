@@ -44,7 +44,7 @@
       -0.42
     ],
     "fp_scale": 0.75,
-    "ads_depth": 0.34,
+    "ads_depth": 0.42,
     "tp_scale": 0.6,
     "gui_scale": 1.0
   }

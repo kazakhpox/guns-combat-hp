@@ -45,7 +45,7 @@
       -0.5
     ],
     "fp_scale": 0.6,
-    "ads_depth": 0.3,
+    "ads_depth": 0.34,
     "tp_scale": 0.55
   }
 }

@@ -164,7 +164,7 @@ public final class CameraController {
         distance.update(dt);
         shoulderSide.update(dt);
 
-        float offset = (float) (double) ZCombatClientConfig.SHOULDER_OFFSET.get() * (1f - 0.25f * ads);
+        float offset = (float) (double) ZCombatClientConfig.SHOULDER_OFFSET.get() * (1f - 0.1f * ads);
         Vec3 pivot = eye.add(0, ZCombatClientConfig.SHOULDER_HEIGHT.get(), 0).add(right.scale(offset * shoulderSide.position));
         pivot = clip(p, eye, pivot);
         Vec3 desired = pivot.subtract(fwd.scale(distance.position));
@@ -198,7 +198,9 @@ public final class CameraController {
         float mult = 1f;
         if (p != null && p.getMainHandItem().getItem() instanceof AbstractCombatItem item && item.stats(true) instanceof GunStats g) {
             float ads = WeaponClientController.INSTANCE.adsEased();
-            mult = Mth.lerp(ads, 1f, g.adsFov);
+            // Over the shoulder the camera already moves in, so iron-sight zoom is halved there.
+            float adsFov = shoulderActive ? 1f - (1f - g.adsFov) * 0.5f : g.adsFov;
+            mult = Mth.lerp(ads, 1f, adsFov);
             if (g.scope) {
                 float scoped = Mth.clamp((WeaponClientController.INSTANCE.ads() - 0.6f) / 0.4f, 0f, 1f);
                 mult = Mth.lerp(scoped, mult, g.scopeFov);

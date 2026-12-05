@@ -67,6 +67,8 @@ public final class WeaponClientController {
     private boolean lastNbtChambered;
     private double lastLocalShot = -10;
     private double bufferedClickUntil;
+    /** Reload pressed while the weapon was still being drawn: performed as soon as the draw ends. */
+    private boolean reloadQueued;
     private float bloom;
     private boolean triggerHeld;
 
@@ -216,7 +218,10 @@ public final class WeaponClientController {
             if (aiming && p.isSprinting()) {
                 p.setSprinting(false);
             }
-            if (reload) {
+            if (reload && now < drawEnd) {
+                reloadQueued = true;
+            } else if (reload || (reloadQueued && now >= drawEnd)) {
+                reloadQueued = false;
                 requestReload(p, stack, gun, g, visuals, now);
             }
             if (inspect && !base.isPlaying(now) && !aiming) {
@@ -273,6 +278,7 @@ public final class WeaponClientController {
         ads = 0;
         aiming = false;
         bloom = 0;
+        reloadQueued = false;
         swingStart = -10;
         queuedSwing = false;
         bufferedClickUntil = 0;

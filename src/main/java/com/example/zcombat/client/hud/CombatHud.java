@@ -58,11 +58,13 @@ public final class CombatHud implements IGuiOverlay {
             if (gs.scope && ads > 0.92f) {
                 drawScope(g, width, height);
             }
-            boolean showCross = ZCombatClientConfig.DYNAMIC_CROSSHAIR.get() && c.sprint() < 0.5f
-                    && (ads < 0.5f || (gs.scope && ads > 0.92f && false));
-            if (showCross && !(gs.scope && ads > 0.92f)) {
+            boolean scoped = gs.scope && ads > 0.92f;
+            boolean shoulder = !firstPerson && CameraController.INSTANCE.isShoulderActive();
+            boolean showCross = (firstPerson || shoulder) && !scoped && ZCombatClientConfig.DYNAMIC_CROSSHAIR.get()
+                    && c.sprint() < 0.5f && (ads < 0.5f || shoulder);
+            if (showCross) {
                 drawCrosshair(g, cx, cy, height, c.currentSpread(p, gs));
-            } else if (!firstPerson && CameraController.INSTANCE.isShoulderActive() && !(gs.scope && ads > 0.92f)) {
+            } else if (shoulder && !scoped) {
                 g.fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xCCFFFFFF);
             }
             drawAmmo(g, mc.font, stack, gun, gs, c, width, height, p);
