@@ -3,6 +3,7 @@ package com.example.zcombat.client;
 import com.example.zcombat.ZCombatMod;
 import com.example.zcombat.client.camera.CameraController;
 import com.example.zcombat.client.camera.CameraShakeManager;
+import com.example.zcombat.client.camera.MovementCameraEffects;
 import com.example.zcombat.client.hud.CombatHud;
 import com.example.zcombat.client.input.ModKeys;
 import com.example.zcombat.client.physics.RecoilController;
@@ -170,6 +171,7 @@ public final class ClientEvents {
         ClientEffects.INSTANCE.clear();
         RecoilController.INSTANCE.reset();
         WeaponSwayHandler.INSTANCE.reset();
+        MovementCameraEffects.INSTANCE.reset();
         rotationInit = false;
     }
 

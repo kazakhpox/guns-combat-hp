@@ -4,6 +4,7 @@ import com.example.zcombat.client.animation.AnimationPlayer;
 import com.example.zcombat.client.animation.AnimationPose;
 import com.example.zcombat.client.animation.BedrockAnimation;
 import com.example.zcombat.client.camera.CameraController;
+import com.example.zcombat.client.camera.MovementCameraEffects;
 import com.example.zcombat.client.camera.CameraShakeManager;
 import com.example.zcombat.client.input.ModKeys;
 import com.example.zcombat.client.physics.RecoilController;
@@ -498,6 +499,7 @@ public final class WeaponClientController {
 
     private void send(LocalPlayer p, Action action, boolean aim, float yaw, float pitch) {
         ModNetwork.CHANNEL.sendToServer(new C2SWeaponActionPacket(action, p.getInventory().selected, yaw, pitch, aim));
+        MovementCameraEffects.INSTANCE.notifyAction();
     }
 
     private static void playLocal(LocalPlayer p, SoundEvent sound, float volume, float pitch) {

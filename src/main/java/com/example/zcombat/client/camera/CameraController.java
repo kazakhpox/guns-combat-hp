@@ -36,7 +36,6 @@ import org.jetbrains.annotations.Nullable;
 public final class CameraController {
     public static final CameraController INSTANCE = new CameraController();
 
-    private final SpringPhysics strafeRoll = SpringPhysics.critical(70f);
     private final SpringPhysics meleeRoll = new SpringPhysics(260f, 20f);
     private final SpringPhysics meleeYaw = new SpringPhysics(260f, 22f);
     private final SpringPhysics kickPitch = new SpringPhysics(320f, 24f);
@@ -73,6 +72,7 @@ public final class CameraController {
     }
 
     public void onShot(GunStats g, boolean steady) {
+        MovementCameraEffects.INSTANCE.notifyAction();
         kickPitch.impulse(-g.visualKick * 22f * (steady ? 0.45f : 1f));
     }
 
@@ -89,12 +89,12 @@ public final class CameraController {
         lastFrame = now;
         float partial = (float) e.getPartialTick();
 
-        // Strafe roll (also without weapons: the camera module stands on its own).
-        Vec3 v = p.getDeltaMovement();
-        float yawRad = p.getYRot() * Mth.DEG_TO_RAD;
-        float strafe = (float) (v.x * Mth.cos(yawRad) + v.z * Mth.sin(yawRad));
-        float rollCfg = (float) (double) ZCombatClientConfig.STRAFE_ROLL.get();
-        strafeRoll.target = Mth.clamp(strafe / 0.22f, -1.5f, 1.5f) * rollCfg;
+        // Movement camera (strafe / turn roll, speed lean, idle sway): stands on its own, also without weapons.
+        boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+        boolean movementOn = ZCombatClientConfig.MOVEMENT_CAMERA.get()
+                && (firstPerson || ZCombatClientConfig.MOVEMENT_CAMERA_THIRD_PERSON.get());
+        MovementCameraEffects move = MovementCameraEffects.INSTANCE;
+        move.update(p, partial, dt, WeaponClientController.INSTANCE.adsEased(), movementOn);
 
         // Melee swing roll / yaw follow the weapon phases (windup leans in, swing rolls through).
         ItemStack stack = p.getMainHandItem();
@@ -116,16 +116,17 @@ public final class CameraController {
                 }
             }
         }
-        strafeRoll.update(dt);
         meleeRoll.update(dt);
         meleeYaw.update(dt);
         kickPitch.update(dt);
 
         CameraShakeManager shake = CameraShakeManager.INSTANCE;
         float landing = ZCombatClientConfig.LANDING_DIP.get() ? -WeaponSwayHandler.INSTANCE.landingOffset * 3.5f : 0f;
-        e.setPitch(e.getPitch() + shake.pitch + kickPitch.position + landing);
-        e.setYaw(e.getYaw() + shake.yaw + meleeYaw.position);
-        e.setRoll(e.getRoll() + shake.roll + strafeRoll.position + meleeRoll.position);
+        // In the mirrored front view the camera faces the player, so pitch and roll offsets flip sign.
+        float mirror = mc.options.getCameraType().isMirrored() ? -1f : 1f;
+        e.setPitch(e.getPitch() + shake.pitch + kickPitch.position + landing + move.pitch() * mirror);
+        e.setYaw(e.getYaw() + shake.yaw + meleeYaw.position + move.yaw());
+        e.setRoll(e.getRoll() + shake.roll + meleeRoll.position + move.roll() * mirror);
 
         updateShoulderCamera(mc, p, e, stats != null, partial, dt);
     }
@@ -218,11 +219,16 @@ public final class CameraController {
      * so the target point is found from there and the shot is aimed from the player's eyes at it.
      */
     public float[] aimRotation(LocalPlayer p, float partial) {
+        // Shots follow the crosshair: the slow movement offsets (lean, idle sway) are part of where the player aims.
+        // Fast visual effects (shake, recoil kick) are not, so they never throw shots off.
+        MovementCameraEffects move = MovementCameraEffects.INSTANCE;
+        float aimYaw = p.getYRot() + move.yaw();
+        float aimPitch = Mth.clamp(p.getXRot() + move.pitch(), -90f, 90f);
         if (!shoulderActive || cameraPos == null) {
-            return new float[]{p.getYRot(), p.getXRot()};
+            return new float[]{aimYaw, aimPitch};
         }
         Vec3 from = cameraPos;
-        Vec3 dir = Vec3.directionFromRotation(p.getXRot(), p.getYRot());
+        Vec3 dir = Vec3.directionFromRotation(aimPitch, aimYaw);
         Vec3 to = from.add(dir.scale(256));
         BlockHitResult block = p.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         Vec3 target = block.getType() == HitResult.Type.MISS ? to : block.getLocation();
@@ -234,7 +240,7 @@ public final class CameraController {
         Vec3 eye = p.getEyePosition(partial);
         Vec3 d = target.subtract(eye);
         if (d.lengthSqr() < 1.0 || d.dot(dir) <= 0) {
-            return new float[]{p.getYRot(), p.getXRot()};
+            return new float[]{aimYaw, aimPitch};
         }
         double horiz = Math.sqrt(d.x * d.x + d.z * d.z);
         float yaw = (float) (Mth.atan2(-d.x, d.z) * Mth.RAD_TO_DEG);
