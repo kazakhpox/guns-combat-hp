@@ -19,6 +19,8 @@ public final class ViewStats {
     public final float guiScale;
     public final float swayAmount;
     public final float bobAmount;
+    /** First person: arms point from the hand back to the shoulder instead of following the weapon bone (melee). */
+    public final boolean armIk;
 
     public ViewStats(JsonObject o, boolean melee) {
         hipOffset = vec3(o, "hip_offset", melee ? 0.32f : 0.2f, melee ? -0.42f : -0.22f, melee ? -0.62f : -0.55f);
@@ -31,5 +33,6 @@ public final class ViewStats {
         guiScale = f(o, "gui_scale", 1.0f);
         swayAmount = f(o, "sway", 1.0f);
         bobAmount = f(o, "bob", 1.0f);
+        armIk = b(o, "arm_ik", melee);
     }
 }

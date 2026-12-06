@@ -7,7 +7,9 @@ used to find poses that look right from the eye instead of guessing angles:
     python3 tools/viewmodel_fit.py report machete glock      # where hands, elbows and the tip land on screen
     python3 tools/viewmodel_fit.py guns [glock ...]          # gun arm rotations + hip height (ARM_ROT in gen_models)
     python3 tools/viewmodel_fit.py melee [machete ...]       # melee hold pose (view block in the weapon json)
-    python3 tools/viewmodel_fit.py swing machete fore        # root keyframes of a swing (SWING_KEYS in gen_models)
+
+Melee attacks do not need it: gen_models.py authors them directly as camera-space poses, and in first person the
+melee arms reach back to the shoulders on their own (arm IK), so the arm rotations below only matter for guns.
 
 Requires numpy and scipy. Results are printed; copy them into tools/gen_models.py or the weapon json by hand.
 """
@@ -224,81 +226,8 @@ def fit_melee(name):
     print("   ", {k: fmt(proj(p)) for k, p in pts.items()})
 
 
-# ------------------------------------------------------------------------------------------------ swings
-SHOULDERS = (np.array([0.30, -0.40, 0.05]), np.array([-0.30, -0.40, 0.05]))  # camera space, blocks
-
-# Screen-space targets per key: (hand x, hand y, hand depth, blade angle on screen in degrees with 0 = right,
-# -90 = up, 180 = left, lean = how much the blade points away from the camera). Keys: wind-up, three strike keys,
-# follow-through, recovery.
-SWINGS = {
-    "fore": [(0.88, 0.56, 0.58, -60, -0.3), (0.78, 0.56, 0.60, -120, 0.2), (0.50, 0.60, 0.62, 178, 0.25),
-             (0.18, 0.72, 0.58, 165, 0.05), (0.02, 0.92, 0.52, 150, -0.1), (0.72, 1.35, 0.50, -75, 0.5)],
-    "back": [(0.30, 0.55, 0.52, -120, -0.3), (0.40, 0.55, 0.58, -70, 0.2), (0.62, 0.62, 0.62, -35, 0.25),
-             (0.85, 0.74, 0.58, -15, 0.05), (1.02, 0.90, 0.52, 10, -0.1), (0.80, 1.35, 0.50, -100, 0.5)],
-    "chop": [(0.78, 0.40, 0.68, -75, -0.3), (0.68, 0.42, 0.65, -100, 0.3), (0.56, 0.70, 0.70, -110, 0.85),
-             (0.50, 0.95, 0.66, -95, 0.5), (0.50, 1.15, 0.60, 100, 0.3), (0.72, 1.20, 0.55, -80, 0.1)],
-    "bat": [(0.84, 0.55, 0.55, -50, -0.4), (0.75, 0.58, 0.58, -120, 0.3), (0.50, 0.65, 0.60, 178, 0.5),
-            (0.25, 0.72, 0.56, 165, 0.3), (0.08, 0.85, 0.48, 150, -0.1), (0.60, 1.10, 0.50, -80, 0.2)],
-}
-
-
-def solve_swing(name, kind):
-    """Root bone (position px, rotation deg) per key so the hand and blade follow the targets."""
-    model = getattr(g, name)()
-    M = weapon_matrix(load_view(name))
-    ymax = top_y(model)
-
-    def points(x):
-        W = M @ bone_tf(x[:3], x[3:])
-        arms = [arm_points(bone_world(model, "right_arm", W), True)]
-        if "left_arm" in model.bones:
-            arms.append(arm_points(bone_world(model, "left_arm", W), False))
-        return W @ np.array([0, 0, 0, 1.0]), W @ np.array([0, ymax / 16, 0, 1.0]), arms
-
-    def forearm(arm, shoulder):
-        h, e = arm["hand"][:3], arm["elbow"][:3]
-        f = (e - h) / (np.linalg.norm(e - h) + 1e-9)
-        s = shoulder - h
-        dist = np.linalg.norm(s)
-        return 1.5 * (1 - float(f @ (s / (dist + 1e-9)))) + 4 * max(0, dist - 0.85) ** 2
-
-    def cost(x, tgt, prev):
-        hand, tip, arms = points(x)
-        ph = proj(hand)
-        if ph is None or hand[2] > -0.2:
-            return 1e6
-        hx, hy, hd, ang, lean = tgt
-        c = 4 * ((ph[0] - hx) ** 2 + (ph[1] - hy) ** 2) + 3 * (ph[2] - hd) ** 2
-        d = tip[:3] - hand[:3]
-        pn = proj(np.append(hand[:3] + d * 0.15, 1))
-        if pn is None:
-            return 1e6
-        a = math.degrees(math.atan2(pn[1] - ph[1], pn[0] - ph[0]))
-        c += (((a - ang + 180) % 360 - 180) / 90) ** 2
-        c += 0.5 * ((-d[2]) / (np.linalg.norm(d) + 1e-9) - lean) ** 2
-        c += sum(forearm(arm, sh) for arm, sh in zip(arms, SHOULDERS))  # forearms point back to the shoulders
-        c += 2e-5 * float(np.sum(np.square(x - prev)))  # continuity with the previous key
-        c += 1e-3 * float(np.sum(np.square(np.maximum(0, np.abs(x[3:]) - 110))))
-        return c
-
-    prev = np.zeros(6)
-    for tgt in SWINGS[kind]:
-        best = None
-        for d in ([0] * 6, [0, 0, 0, 30, 0, 0], [0, 0, 0, 0, 40, 0], [0, 0, 0, 0, 0, 40],
-                  [0, 0, 0, -30, 0, 0], [0, 0, 0, 0, -40, 0], [0, 0, 0, 0, 0, -40]):
-            r = minimize(cost, prev + np.array(d, float), args=(tgt, prev), method="Powell",
-                         options={"maxiter": 40000, "xtol": 1e-3, "ftol": 1e-10})
-            if best is None or r.fun < best.fun:
-                best = r
-        prev = best.x
-        hand, tip, _ = points(best.x)
-        pos = tuple(round(float(v), 1) for v in best.x[:3])
-        rot = tuple(round(float(v), 1) for v in best.x[3:])
-        print(f"    ({pos}, {rot}),  # cost={best.fun:.3f} hand={fmt(proj(hand))} tip={fmt(proj(tip))}")
-
-
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in ("report", "guns", "melee", "swing"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("report", "guns", "melee"):
         print(__doc__)
         return
     cmd, args = sys.argv[1], sys.argv[2:]
@@ -308,11 +237,9 @@ def main():
     elif cmd == "guns":
         for n in args or GUNS:
             fit_gun(n)
-    elif cmd == "melee":
+    else:
         for n in args or MELEE:
             fit_melee(n)
-    else:
-        solve_swing(args[0], args[1])
 
 
 if __name__ == "__main__":

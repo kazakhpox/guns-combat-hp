@@ -109,11 +109,12 @@ public final class FirstPersonRenderer {
         });
         // Arms use a different render type (skin texture), so they are drawn after the weapon batch.
         HumanoidArm mainArm = player.getMainArm();
+        float side = mainArm == HumanoidArm.RIGHT ? 1f : -1f;
         if (anchors[0] != null) {
-            ArmRenderer.render(anchors[0], buffers, light, player, mainArm);
+            ArmRenderer.render(view.armIk ? reachToShoulder(anchors[0], side) : anchors[0], buffers, light, player, mainArm);
         }
         if (anchors[1] != null) {
-            ArmRenderer.render(anchors[1], buffers, light, player, mainArm.getOpposite());
+            ArmRenderer.render(view.armIk ? reachToShoulder(anchors[1], -side) : anchors[1], buffers, light, player, mainArm.getOpposite());
         }
         if (anchors[2] != null && gun != null) {
             renderMuzzleFlash(anchors[2], buffers, c.lastShotTime(), gun);
@@ -136,6 +137,39 @@ public final class FirstPersonRenderer {
         Vec3 cc = new Vec3(p.x + cs - sn, p.y + sn + cs, p.z);
         Vec3 d = new Vec3(p.x - cs - sn, p.y - sn + cs, p.z);
         ClientEffectsAccess.texQuad(vc, id, a, b, cc, d);
+    }
+
+    /** Shoulder joints in camera space (blocks), right side; the left one is mirrored. */
+    private static final float SHOULDER_X = 0.32f, SHOULDER_Y = -0.46f, SHOULDER_Z = 0.08f;
+
+    /**
+     * Re-aims an arm anchor so the arm runs from the hand straight back to the shoulder, whatever the weapon is doing.
+     * Swings can then turn the weapon freely in the hand (wrist) while the arm stays anatomically plausible. The twist
+     * of the hand around the arm is kept from the bone, so rolling the weapon still turns the forearm.
+     */
+    private static PoseStack.Pose reachToShoulder(PoseStack.Pose anchor, float side) {
+        Matrix4f m = anchor.pose();
+        Vector3f hand = m.transformPosition(new Vector3f());
+        float scale = m.getColumn(2, new Vector3f()).length();
+        Vector3f z = new Vector3f(SHOULDER_X * side, SHOULDER_Y, SHOULDER_Z).sub(hand);
+        if (z.lengthSquared() < 1e-6f) {
+            return anchor;
+        }
+        z.normalize();
+        Vector3f x = m.getColumn(1, new Vector3f()).normalize().cross(z);
+        if (x.lengthSquared() < 1e-4f) {
+            x = m.getColumn(0, new Vector3f()).normalize();
+            x.sub(new Vector3f(z).mul(x.dot(z)));
+        }
+        x.normalize();
+        Vector3f y = new Vector3f(z).cross(x);
+        PoseStack tmp = new PoseStack();
+        tmp.last().pose().set(x.x * scale, x.y * scale, x.z * scale, 0f,
+                y.x * scale, y.y * scale, y.z * scale, 0f,
+                z.x * scale, z.y * scale, z.z * scale, 0f,
+                hand.x, hand.y, hand.z, 1f);
+        tmp.last().normal().set(x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z);
+        return tmp.last();
     }
 
     private static PoseStack.Pose copy(PoseStack.Pose pose) {

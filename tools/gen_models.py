@@ -205,7 +205,8 @@ def face_uvs(mat, sx, sy, sz):
 
 
 # Arm bone rotations (right, left) fitted so the forearms run into the lower screen corners in first person,
-# like a hand-animated viewmodel. Recompute with tools/viewmodel_fit.py after changing a model or its view.
+# like a hand-animated viewmodel. Recompute with tools/viewmodel_fit.py after changing a model or its view. Melee
+# arms are re-aimed at the shoulders by arm IK in first person, so their entries only set the bind pose.
 ARM_ROT = {
     "glock": ((46.2, 70.1, 0), (42.0, -63.7, 0)),
     "deagle": ((42.1, 66.5, 0), (3.6, -35.2, 0)),
@@ -635,12 +636,13 @@ class Anim:
                 kf = {}
                 for t in sorted(frames):
                     v, lerp = frames[t]
-                    if ch == "rotation":
-                        v = [-v[0], -v[1], v[2]]
-                    elif ch == "position":
-                        v = [-v[0], v[1], v[2]]
-                    v = [r4(x) + 0 for x in v]
+                    conv = lambda v: [r4(x) + 0 for x in ([-v[0], -v[1], v[2]] if ch == "rotation" else
+                                                          [-v[0], v[1], v[2]] if ch == "position" else v)]
                     key = fmt_time(t)
+                    if v and isinstance(v[0], (list, tuple)):  # (pre, post) pair: a jump at this key
+                        kf[key] = {"pre": conv(v[0]), "post": conv(v[1])}
+                        continue
+                    v = conv(v)
                     if lerp:
                         kf[key] = {"post": v, "lerp_mode": lerp}
                     else:
@@ -827,108 +829,317 @@ def a_bolt_tube_reload(knob_rel, hand, travel=4.5, up_deg=70, tilt=(-6, 0, -25),
     return anims
 
 
-# Root keyframes of the melee swings, solved in screen space with tools/viewmodel_fit.py: the hand and blade follow
-# the slash as seen from the eye (wind-up at the right edge, a sweep across the screen, follow-through off the other
-# edge, recovery from below), while the forearms keep pointing back to the shoulders. Each entry is (position, rotation)
-# for: wind-up, three strike keys, follow-through, recovery.
-SWING_KEYS = {
-    "combat_knife": {
-        "swing": [
-            ((3.9, 7.4, 1.7), (22.3, -4.1, -19.7)),
-            ((0.8, 5.8, 0.9), (14.4, -41.8, 28.0)),
-            ((-9.1, 0.4, 0.3), (5.3, -64.6, 103.0)),
-            ((-14.8, -5.0, 1.7), (13.0, -69.1, 110.4)),
-            ((-16.0, -8.6, 3.2), (24.1, -71.9, 110.4)),
-            ((1.8, -7.0, 0.2), (-20.0, -24.1, 57.4)),
-        ],
-        "swing_alt": [
-            ((-13.7, -1.3, 3.2), (31.0, -12.7, 53.3)),
-            ((-11.6, 0.3, 1.4), (10.3, 14.8, 24.4)),
-            ((-2.4, 3.8, -0.4), (-8.1, 19.1, -35.6)),
-            ((5.3, 4.2, -0.2), (-4.9, 14.5, -57.6)),
-            ((9.8, 3.1, 0.4), (0.5, 11.1, -69.5)),
-            ((4.6, -6.0, -0.1), (-27.3, -13.3, -24.7)),
-        ],
-    },
-    "machete": {
-        "swing": [
-            ((5.1, 8.5, 1.1), (13.2, -18.7, -27.5)),
-            ((0.8, 6.7, 0.4), (2.7, -47.7, 23.0)),
-            ((-11.3, 1.9, 0.4), (60.4, -103.4, 47.0)),
-            ((-18.4, -4.0, 1.8), (68.7, -96.2, 51.1)),
-            ((-20.1, -8.0, 3.6), (73.3, -89.4, 55.9)),
-            ((0.2, -6.8, 3.0), (-22.9, -30.1, 36.7)),
-        ],
-        "swing_alt": [
-            ((-16.7, 0.2, 3.0), (22.7, -21.3, 46.5)),
-            ((-13.8, 1.8, 0.7), (-0.4, -1.0, 21.1)),
-            ((-2.0, 4.8, -1.7), (-17.0, -0.8, -40.1)),
-            ((7.4, 4.5, -1.1), (-10.5, -5.9, -62.1)),
-            ((12.5, 2.8, -0.1), (-3.3, -9.5, -74.6)),
-            ((4.4, -7.2, 1.2), (-42.5, -23.3, -37.7)),
-        ],
-    },
-    "fire_axe": {  # overhead chop
-        "swing": [
-            ((-0.4, 12.0, 2.8), (2.3, -9.1, -13.0)),
-            ((-3.7, 10.3, 0.8), (-9.4, -11.8, 0.0)),
-            ((-4.6, 0.4, -4.4), (-33.3, -11.7, 10.5)),
-            ((-3.4, -6.3, -3.8), (-42.5, -13.5, 5.8)),
-            ((-2.0, -16.0, -4.0), (-110.0, -14.0, 4.0)),  # head buried below the screen
-            ((8.9, -6.6, -0.9), (-34.0, -35.2, -24.0)),
-        ],
-    },
-    "baseball_bat": {  # two-handed horizontal swing
-        "swing": [
-            ((4.0, 9.4, 5.1), (5.2, -7.8, -28.1)),
-            ((1.4, 7.5, 1.7), (-12.1, -21.7, -0.8)),
-            ((-8.7, 2.0, -1.2), (-21.5, -20.1, 39.9)),
-            ((-22.6, -7.8, 0.5), (-12.3, -38.9, 110.9)),
-            ((-25.0, -12.0, 3.6), (0.5, -46.4, 111.8)),
-            ((2.2, -5.5, 0.8), (-37.7, -32.4, 7.2)),
-        ],
-    },
-}
-
-# Camera moves that accompany a swing (editor axes: +X lifts the view, +Y turns it left, +Z rolls it left), for the
-# same keys as SWING_KEYS. The view leans back with the wind-up, follows the blade across and dips on impact.
-SWING_CAMERA = {
-    "slash": [(1.0, -2.0, -2.5), (0.6, -1.0, -1.0), (-0.8, 2.2, 3.5), (-0.6, 3.0, 3.5), (-0.3, 2.6, 2.4), (0.2, 0.8, 0.6)],
-    "chop": [(3.0, -0.8, -2.0), (2.0, -0.3, -1.0), (-3.5, 0.6, 1.4), (-4.0, 0.8, 1.6), (-2.6, 0.6, 1.0), (-0.4, 0.2, 0.2)],
-}
+# --------------------------------------------------------------------------------------------
+# Melee attacks
+#
+# Every attack is authored as a few key poses in camera space (what the player sees): the hand position on screen and
+# its distance from the eye, the direction the blade/handle points (B) and the direction its cutting edge faces (E,
+# the model's -Z). Vectors use camera axes: x right, y up, z towards the player (-z is straight ahead). The edge leads
+# along the swing, like a real cut. The poses are turned into root-bone keys analytically and sampled densely, so the
+# weapon follows the intended arc instead of an Euler-angle interpolation between far-apart keys. The arms are not
+# animated: in first person they reach from the hand back to the shoulder (arm IK in FirstPersonRenderer), so the
+# weapon can turn freely in the hand.
+# --------------------------------------------------------------------------------------------
+TAN_HALF_FOV = math.tan(math.radians(35))
+ASPECT = 16 / 9
+WEAPON_JSON = os.path.join(os.path.dirname(__file__), "..", "src", "main", "resources", "data", "zcombat", "weapons")
 
 
-def swing_anim(name, keys, camera, cam_scale, windup, swing, recovery, dip=True):
-    """Melee swing: idle, wind-up, strike (the server hits at the start of the strike), follow-through, recovery."""
-    w, s, r = windup / 20.0, swing / 20.0, recovery / 20.0
-    L = w + s + r
-    times = [w * 0.85, w + s * 0.2, w + s * 0.55, w + s * 0.9, w + s + r * 0.2, w + s + r * 0.6]
-    a = Anim(name, L)
-    a.key("root", "position", 0, Z, CR).key("root", "rotation", 0, Z, CR)
-    a.key("camera", "rotation", 0, Z, CR)
-    for t, (pos, rot), cam in zip(times, keys, camera):
-        a.key("root", "position", t, pos, CR).key("root", "rotation", t, rot, CR)
-        a.key("camera", "rotation", t, tuple(v * cam_scale for v in cam), CR)
-    if dip:
-        # Drop the follow-through pose below the screen before recovering, so the blade does not cut back across.
-        pos, rot = keys[4]
-        a.key("root", "position", w + s + r * 0.38, (pos[0] * 0.7, pos[1] - 14, pos[2]), CR)
-        a.key("root", "rotation", w + s + r * 0.38, rot, CR)
-    a.key("root", "position", L, Z, CR).key("root", "rotation", L, Z, CR)
-    a.key("camera", "rotation", L, Z, CR)
+def _add(a, b):
+    return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+
+
+def _sub(a, b):
+    return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+
+
+def _mul(a, k):
+    return [a[0] * k, a[1] * k, a[2] * k]
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def _norm(a):
+    n = math.sqrt(_dot(a, a)) or 1.0
+    return [a[0] / n, a[1] / n, a[2] / n]
+
+
+def _rot(axis, deg):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    if axis == "x":
+        return [[1, 0, 0], [0, c, -s], [0, s, c]]
+    if axis == "y":
+        return [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    return [[c, -s, 0], [s, c, 0], [0, 0, 1]]
+
+
+def _mm(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _mv(m, v):
+    return [_dot(m[0], v), _dot(m[1], v), _dot(m[2], v)]
+
+
+def _tr(m):
+    return [[m[j][i] for j in range(3)] for i in range(3)]
+
+
+def _catmull(p0, p1, p2, p3, t):
+    t2, t3 = t * t, t * t * t
+    return [0.5 * (2 * p1[i] + (p2[i] - p0[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2
+                   + (3 * p1[i] - p0[i] - 3 * p2[i] + p3[i]) * t3) for i in range(len(p1))]
+
+
+def _euler_candidates(m):
+    """Both ZYX Euler solutions (x, y, z degrees) of R = Rz * Ry * Rx."""
+    sb = max(-1.0, min(1.0, -m[2][0]))
+    out = []
+    for b in (math.asin(sb), math.pi - math.asin(sb)):
+        cb = math.cos(b)
+        if abs(cb) < 1e-6:
+            a, g = math.atan2(-m[1][2], m[1][1]), 0.0
+        else:
+            a = math.atan2(m[2][1] / cb, m[2][2] / cb)
+            g = math.atan2(m[1][0] / cb, m[0][0] / cb)
+        out.append([math.degrees(a), math.degrees(b), math.degrees(g)])
+    return out
+
+
+def _smooth_euler(mats):
+    """Euler angles for a sequence of rotations, chosen (solution family and 360-degree wraps) so the track starts at
+    zero and has no jumps. It may end on another triple for the same orientation, e.g. (180, 180, 180) is the
+    identity; the caller snaps that to zero with a pre/post key, which is invisible."""
+    offsets = [(i, j, k) for i in (-360, 0, 360) for j in (-360, 0, 360) for k in (-360, 0, 360)]
+    cands = []
+    for m in mats:
+        cs = []
+        for e in _euler_candidates(m):
+            base = [v - 360 * round(v / 360) for v in e]
+            cs.extend([base[0] + o[0], base[1] + o[1], base[2] + o[2]] for o in offsets)
+        cands.append(cs)
+    dist = lambda a, b: (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
+    cost = [dist(c, [0, 0, 0]) * 1e3 for c in cands[0]]
+    back = []
+    for i in range(1, len(cands)):
+        new, ptr = [], []
+        for c in cands[i]:
+            j = min(range(len(cands[i - 1])), key=lambda j: cost[j] + dist(cands[i - 1][j], c))
+            new.append(cost[j] + dist(cands[i - 1][j], c))
+            ptr.append(j)
+        cost = new
+        back.append(ptr)
+    last = cands[-1]
+    j = min(range(len(last)), key=lambda j: cost[j])
+    out = [last[j]]
+    for i in range(len(cands) - 2, -1, -1):
+        j = back[i][j]
+        out.append(cands[i][j])
+    return out[::-1]
+
+
+def _frame(blade, edge):
+    """Weapon frame (columns X, Y = blade, Z = -edge) in camera space."""
+    zf = _norm(_sub(_mul(edge, -1), _mul(blade, -_dot(edge, blade))))
+    xf = _norm(_cross(blade, zf))
+    return [[xf[j], blade[j], zf[j]] for j in range(3)]
+
+
+def _quat(m):
+    tr = m[0][0] + m[1][1] + m[2][2]
+    if tr > 0:
+        s = math.sqrt(tr + 1.0) * 2
+        return [0.25 * s, (m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s]
+    if m[0][0] > m[1][1] and m[0][0] > m[2][2]:
+        s = math.sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]) * 2
+        return [(m[2][1] - m[1][2]) / s, 0.25 * s, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s]
+    if m[1][1] > m[2][2]:
+        s = math.sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]) * 2
+        return [(m[0][2] - m[2][0]) / s, (m[0][1] + m[1][0]) / s, 0.25 * s, (m[1][2] + m[2][1]) / s]
+    s = math.sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]) * 2
+    return [(m[1][0] - m[0][1]) / s, (m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, 0.25 * s]
+
+
+def _quat_mat(q):
+    n = math.sqrt(sum(v * v for v in q))
+    w, x, y, z = [v / n for v in q]
+    return [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+
+
+def on_screen(sx, sy, depth):
+    """Camera-space point that projects to screen (sx, sy) (0..1 from the top-left) at the given depth (blocks)."""
+    return [(sx - 0.5) * 2 * depth * TAN_HALF_FOV * ASPECT, (0.5 - sy) * 2 * depth * TAN_HALF_FOV, -depth]
+
+
+def P(phase, frac, screen, blade, edge, cam=(0, 0, 0)):
+    """Key pose: time = start of phase ('w' wind-up, 's' strike, 'r' recovery) + frac of its length.
+    screen = (x, y, depth); cam = camera (lift, turn left, roll left) in degrees."""
+    return phase, frac, on_screen(*screen), _norm(blade), _norm(edge), cam
+
+
+def attack_anim(name, weapon, keys, cam_scale, windup, strike, recovery, step=0.025):
+    with open(os.path.join(WEAPON_JSON, weapon + ".json")) as f:
+        view = json.load(f)["view"]
+    hip, hr, scale = view["hip_offset"], view.get("hip_rotation", [0, 0, 0]), view["fp_scale"]
+    r_hip = _mm(_mm(_rot("y", hr[1]), _rot("x", hr[0])), _rot("z", hr[2]))
+    w, s, r = windup / 20.0, strike / 20.0, recovery / 20.0
+    length = w + s + r
+    start = {"w": 0.0, "s": w, "r": w + s}
+    span = {"w": w, "s": s, "r": r}
+    # Orientations as quaternions on one hemisphere, so every segment turns the short way round (no flips).
+    idle = (list(hip), _quat(r_hip), [0, 0, 0])
+    track = [(0.0,) + idle]
+    for phase, frac, pos, blade, edge, cam in keys:
+        track.append((start[phase] + frac * span[phase], pos, _quat(_frame(blade, edge)), [c * cam_scale for c in cam]))
+    track.append((length,) + idle)
+    for i in range(1, len(track)):
+        q, prev_q = track[i][2], track[i - 1][2]
+        if _dot(q[1:], prev_q[1:]) + q[0] * prev_q[0] < 0:
+            track[i] = (track[i][0], track[i][1], [-v for v in q], track[i][3])
+
+    def sample(t):
+        i = max(j for j in range(len(track) - 1) if track[j][0] <= t + 1e-9) if t < length else len(track) - 2
+        t0, t1 = track[i][0], track[i + 1][0]
+        u = 0.0 if t1 <= t0 else min(1.0, (t - t0) / (t1 - t0))
+        q = [track[max(i - 1, 0)], track[i], track[i + 1], track[min(i + 2, len(track) - 1)]]
+        pos = _catmull(*[x[1] for x in q], u)
+        frame = _quat_mat(_catmull(*[x[2] for x in q], u))
+        cam = _catmull(*[x[3] for x in q], u)
+        local = _mul(_mv(_tr(r_hip), _sub(pos, hip)), 16.0 / scale)
+        return local, _mm(_tr(r_hip), frame), cam
+
+    # Keys every `step` seconds; where the Euler angles move fast (near gimbal lock) the keys are refined until each
+    # linear segment turns at most a few degrees, so the in-game linear interpolation follows the true orientation.
+    times = [length * k / max(12, int(math.ceil(length / step))) for k in range(max(12, int(math.ceil(length / step))) + 1)]
+    for _ in range(8):
+        samples = [sample(t) for t in times]
+        rots = _smooth_euler([x[1] for x in samples])
+        refined = [times[0]]
+        for i in range(1, len(times)):
+            jump = max(abs(x - y) for x, y in zip(rots[i - 1], rots[i]))
+            if jump > 12 and times[i] - times[i - 1] > 0.002:
+                refined.append((times[i - 1] + times[i]) / 2)
+            refined.append(times[i])
+        if len(refined) == len(times):
+            break
+        times = refined
+    a = Anim(name, length)
+    for k, (t, (local, _, cam), rot) in enumerate(zip(times, samples, rots)):
+        if k == 0:
+            local, rot, cam = [0, 0, 0], [0, 0, 0], [0, 0, 0]
+        elif k == len(times) - 1:
+            local, cam = [0, 0, 0], [0, 0, 0]
+            rot = (rot, [0, 0, 0])  # same orientation; arrive on the continuous angles, leave at the bind pose
+        a.key("root", "position", t, local).key("root", "rotation", t, rot).key("camera", "rotation", t, cam)
     return a
 
 
-def mirror_camera(cam):
-    return [(x, -y, -z) for x, y, z in cam]
+# Wind-up / strike / recovery are in ticks and match the weapon json (the server hits at the start of the strike).
+# Camera tuples: (lift, turn left, roll left) in degrees.
+def knife_attacks():
+    # Fast and short: a straight stab at the crosshair, alternating with a quick flick slash across the chest.
+    stab = [
+        P("w", 0.9, (0.80, 0.90, 0.34), (-0.05, 0.30, -0.95), (0.0, -1.0, -0.3), (0.6, 0.0, -0.8)),
+        P("s", 0.5, (0.56, 0.62, 0.92), (-0.10, 0.06, -0.99), (0.0, -1.0, 0.0), (-1.2, 0.4, 0.8)),
+        P("r", 0.2, (0.58, 0.64, 0.86), (-0.10, 0.08, -0.99), (0.0, -1.0, 0.0), (-0.8, 0.3, 0.5)),
+        P("r", 0.6, (0.68, 0.80, 0.50), (0.05, 0.75, -0.65), (0.0, -0.6, -0.8), (0.0, 0.0, 0.0)),
+    ]
+    slash = [
+        P("w", 0.9, (0.88, 0.62, 0.48), (0.55, 0.45, -0.70), (-0.80, 0.0, -0.60), (0.4, -1.2, -1.5)),
+        P("s", 0.4, (0.55, 0.62, 0.60), (-0.30, 0.25, -0.92), (-0.95, -0.1, 0.30), (-0.3, 1.2, 2.0)),
+        P("s", 1.0, (0.22, 0.70, 0.52), (-0.90, 0.10, -0.42), (-0.35, -0.1, 0.93), (-0.2, 1.8, 2.0)),
+        P("r", 0.3, (0.10, 0.95, 0.45), (-0.80, -0.30, 0.20), (0.0, -0.5, 0.86), (0.0, 1.0, 1.0)),
+        P("r", 0.7, (0.72, 1.12, 0.50), (0.15, 0.85, -0.50), (-0.2, -0.45, -0.87), (0.0, 0.2, 0.2)),
+    ]
+    return [("swing", stab), ("swing_alt", slash)]
 
 
-def melee_anims(name, windup, swing, recovery, cam_scale, chop=False):
-    keys = SWING_KEYS[name]
-    cam = SWING_CAMERA["chop" if chop else "slash"]
-    anims = [swing_anim("swing", keys["swing"], cam, cam_scale, windup, swing, recovery, dip=not chop)]
-    if "swing_alt" in keys:  # backhand, alternates with the forehand
-        anims.append(swing_anim("swing_alt", keys["swing_alt"], mirror_camera(cam), cam_scale, windup, swing, recovery))
+def machete_attacks():
+    # A diagonal chop from above the right shoulder down to the lower left, then a flat backhand cut left to right.
+    forehand = [
+        P("w", 0.9, (0.86, 0.36, 0.45), (0.35, 0.60, 0.72), (-0.55, 0.45, -0.70), (1.2, -1.5, -2.5)),
+        P("s", 0.15, (0.74, 0.36, 0.55), (0.45, 0.80, -0.40), (-0.70, 0.20, -0.70), (0.6, -0.5, -1.0)),
+        P("s", 0.55, (0.52, 0.58, 0.62), (-0.50, 0.35, -0.80), (-0.55, -0.80, 0.15), (-1.0, 2.0, 3.5)),
+        P("s", 1.0, (0.26, 0.84, 0.55), (-0.85, -0.35, -0.40), (-0.25, -0.90, 0.35), (-1.0, 2.8, 4.0)),
+        P("r", 0.25, (0.04, 1.18, 0.45), (-0.70, -0.60, 0.20), (-0.2, -0.40, 0.90), (-0.4, 2.2, 2.6)),
+        P("r", 0.45, (0.40, 1.40, 0.46), (-0.10, -0.90, 0.40), (-0.2, -0.40, -0.90), (0.0, 1.2, 1.4)),
+        P("r", 0.7, (0.80, 1.18, 0.50), (0.15, 0.90, -0.40), (-0.30, -0.35, -0.89), (0.2, 0.4, 0.4)),
+    ]
+    backhand = [
+        P("w", 0.9, (0.30, 0.52, 0.42), (-0.60, 0.60, 0.50), (0.70, 0.10, -0.70), (0.8, 1.5, 2.0)),
+        P("s", 0.15, (0.36, 0.55, 0.54), (-0.65, 0.30, -0.70), (0.75, 0.10, -0.65), (0.4, 0.8, 1.0)),
+        P("s", 0.55, (0.60, 0.60, 0.62), (0.15, 0.15, -0.98), (0.98, -0.1, 0.15), (-0.6, -2.0, -3.0)),
+        P("s", 1.0, (0.86, 0.68, 0.55), (0.90, 0.10, -0.40), (0.40, -0.2, 0.90), (-0.6, -2.6, -3.5)),
+        P("r", 0.25, (1.08, 0.86, 0.45), (0.75, -0.30, 0.55), (-0.1, -0.5, 0.86), (-0.2, -2.0, -2.2)),
+        P("r", 0.65, (0.82, 1.15, 0.50), (0.10, 0.90, -0.40), (-0.30, -0.35, -0.89), (0.1, -0.4, -0.4)),
+    ]
+    return [("swing", forehand), ("swing_alt", backhand)]
+
+
+def fire_axe_attacks():
+    # Two-handed and heavy: lift the axe over the head (blade facing up), bring it down in a vertical chop at the
+    # crosshair with the edge leading, bury it below the screen; then a diagonal chop from the right shoulder.
+    overhead = [
+        P("w", 0.5, (0.70, 0.48, 0.60), (0.12, 0.96, 0.20), (0.0, 0.2, -0.98), (2.0, -0.5, -1.2)),
+        P("w", 0.95, (0.66, 0.40, 0.64), (0.10, 0.90, 0.42), (0.0, 0.42, -0.90), (3.2, -0.6, -1.8)),
+        P("s", 0.2, (0.61, 0.38, 0.68), (0.03, 0.98, -0.20), (0.0, 0.20, -0.98), (2.0, -0.3, -1.0)),
+        P("s", 0.6, (0.55, 0.62, 0.66), (0.0, 0.20, -0.98), (0.0, -1.0, 0.0), (-3.5, 0.4, 1.0)),
+        P("s", 1.0, (0.54, 0.86, 0.60), (0.0, -0.40, -0.92), (0.0, -0.92, 0.40), (-4.5, 0.5, 1.4)),
+        P("r", 0.3, (0.54, 1.10, 0.56), (0.0, -0.80, -0.60), (0.0, -0.60, 0.80), (-3.0, 0.4, 1.0)),
+        P("r", 0.7, (0.70, 1.08, 0.52), (0.15, 0.80, -0.58), (-0.20, -0.55, -0.81), (-0.5, 0.1, 0.2)),
+    ]
+    diagonal = [
+        P("w", 0.5, (0.80, 0.42, 0.58), (0.45, 0.80, 0.30), (-0.40, 0.40, -0.80), (1.2, -1.5, -2.0)),
+        P("w", 0.95, (0.84, 0.32, 0.60), (0.55, 0.60, 0.55), (-0.45, 0.70, -0.55), (2.0, -2.0, -3.0)),
+        P("s", 0.2, (0.76, 0.34, 0.64), (0.40, 0.85, -0.35), (-0.60, 0.10, -0.80), (1.0, -1.0, -1.5)),
+        P("s", 0.6, (0.53, 0.62, 0.66), (-0.35, 0.10, -0.93), (-0.60, -0.78, 0.15), (-2.5, 1.5, 3.0)),
+        P("s", 1.0, (0.36, 0.86, 0.58), (-0.60, -0.45, -0.66), (-0.30, -0.88, 0.35), (-3.0, 2.0, 3.5)),
+        P("r", 0.3, (0.24, 1.12, 0.52), (-0.55, -0.75, -0.35), (-0.2, -0.30, 0.93), (-2.0, 1.5, 2.2)),
+        P("r", 0.7, (0.70, 1.08, 0.52), (0.15, 0.80, -0.58), (-0.20, -0.55, -0.81), (-0.4, 0.2, 0.3)),
+    ]
+    return [("swing", overhead), ("swing_alt", diagonal)]
+
+
+def baseball_bat_attacks():
+    # Two-handed like a batter: cocked behind the right shoulder, a flat swing through the crosshair that wraps over the
+    # left shoulder; then a return swing from the left back to the right.
+    forehand = [
+        P("w", 0.9, (0.82, 0.44, 0.44), (0.30, 0.60, 0.74), (-0.80, 0.25, -0.55), (0.8, -2.5, -2.0)),
+        P("s", 0.2, (0.74, 0.58, 0.50), (0.85, 0.25, 0.45), (-0.45, 0.0, -0.89), (0.3, -1.0, -0.8)),
+        P("s", 0.55, (0.54, 0.66, 0.56), (-0.40, 0.12, -0.91), (-0.91, 0.0, 0.40), (-0.6, 2.0, 2.5)),
+        P("s", 1.0, (0.34, 0.66, 0.50), (-0.85, 0.15, -0.50), (-0.50, 0.0, 0.86), (-0.4, 3.0, 3.0)),
+        P("r", 0.3, (0.24, 0.62, 0.42), (-0.45, 0.65, 0.60), (0.20, 0.55, 0.80), (0.2, 2.4, 2.0)),
+        P("r", 0.7, (0.62, 1.08, 0.50), (0.20, 0.85, -0.48), (-0.30, -0.45, -0.84), (0.1, 0.5, 0.4)),
+    ]
+    backhand = [
+        P("w", 0.9, (0.36, 0.48, 0.44), (-0.40, 0.65, 0.65), (0.80, 0.25, -0.55), (0.8, 2.0, 1.8)),
+        P("s", 0.2, (0.40, 0.60, 0.50), (-0.85, 0.25, 0.45), (0.45, 0.0, -0.89), (0.3, 0.8, 0.6)),
+        P("s", 0.55, (0.52, 0.66, 0.56), (0.40, 0.12, -0.91), (0.91, 0.0, 0.40), (-0.6, -2.0, -2.5)),
+        P("s", 1.0, (0.72, 0.68, 0.50), (0.85, 0.15, -0.50), (0.50, 0.0, 0.86), (-0.4, -2.8, -3.0)),
+        P("r", 0.3, (0.86, 0.72, 0.44), (0.60, 0.45, 0.65), (-0.20, 0.55, 0.80), (0.1, -2.0, -1.8)),
+        P("r", 0.7, (0.70, 1.08, 0.50), (0.15, 0.85, -0.50), (-0.30, -0.45, -0.84), (0.0, -0.4, -0.3)),
+    ]
+    return [("swing", forehand), ("swing_alt", backhand)]
+
+
+MELEE_ATTACKS = {
+    "combat_knife": knife_attacks,
+    "machete": machete_attacks,
+    "fire_axe": fire_axe_attacks,
+    "baseball_bat": baseball_bat_attacks,
+}
+
+
+def melee_anims(name, windup, strike, recovery, cam_scale):
+    anims = [attack_anim(n, name, keys, cam_scale, windup, strike, recovery) for n, keys in MELEE_ATTACKS[name]()]
     shove = Anim("shove", 0.5)
     shove.track("root", "rotation", [(0, Z), (0.12, (-20, 10, -10)), (0.5, Z)], CR)
     shove.track("root", "position", [(0, Z), (0.12, (-2, 0, -7)), (0.5, Z)], CR)
@@ -982,11 +1193,11 @@ def main():
                       a_mag_reload(3.6, (0, -1.4, 7.0), mag_drop=10)]),
     }
     melee = {
-        # (windup, swing, recovery ticks as in the weapon json, camera strength, overhead chop)
-        "combat_knife": (combat_knife, (2, 2, 4, 0.6, False)),
-        "machete": (machete, (4, 3, 7, 0.9, False)),
-        "fire_axe": (fire_axe, (8, 3, 10, 1.2, True)),
-        "baseball_bat": (baseball_bat, (5, 3, 7, 1.3, False)),
+        # (windup, strike, recovery ticks as in the weapon json, camera strength)
+        "combat_knife": (combat_knife, (2, 2, 4, 0.6)),
+        "machete": (machete, (4, 3, 7, 0.9)),
+        "fire_axe": (fire_axe, (8, 3, 10, 1.2)),
+        "baseball_bat": (baseball_bat, (5, 3, 7, 1.3)),
     }
     for name, (fn, anims) in guns.items():
         write_model(fn())
