@@ -204,6 +204,25 @@ def face_uvs(mat, sx, sy, sz):
     }
 
 
+# Arm bone rotations (right, left) fitted so the forearms run into the lower screen corners in first person,
+# like a hand-animated viewmodel. Recompute with tools/viewmodel_fit.py after changing a model or its view.
+ARM_ROT = {
+    "glock": ((46.2, 70.1, 0), (42.0, -63.7, 0)),
+    "deagle": ((42.1, 66.5, 0), (3.6, -35.2, 0)),
+    "sw29": ((49.2, 69.7, 0), (34.5, -62.5, 0)),
+    "m4a4": ((3.3, 15.5, 0), (61.3, -11.9, 0)),
+    "ak47": ((33.5, 54.7, 0), (60.7, -12.5, 0)),
+    "m249": ((18.6, 30.9, 0), (57.4, -13.7, 0)),
+    "remington870": ((48.2, 63.0, 0), (62.1, -12.8, 0)),
+    "kar98k": ((54.8, 62.8, 0), (62.7, -13.6, 0)),
+    "awp": ((46.8, 61.8, 0), (60.4, -14.7, 0)),
+    "combat_knife": ((34.2, 22.7, 0), None),
+    "machete": ((41.9, 37.1, 0), None),
+    "fire_axe": ((39.7, 47.8, 0), (63.4, -16.4, 0)),
+    "baseball_bat": ((39.4, 48.6, 0), (64.9, -12.2, 0)),
+}
+
+
 def gun_base(name, grip_pivot, right_hand, left_hand, aim, muzzle, right_rot=(20, 8, 0), left_rot=(29, -20, 0),
              left_parent="root"):
     m = Model(name)
@@ -211,6 +230,8 @@ def gun_base(name, grip_pivot, right_hand, left_hand, aim, muzzle, right_rot=(20
     m.bone("body", "root")
     m.bone("aim_point", "root", aim)
     m.bone("muzzle", "root", muzzle)
+    if name in ARM_ROT:
+        right_rot, left_rot = ARM_ROT[name]
     m.bone("right_arm", "root", right_hand, right_rot)
     m._left = (left_hand, left_rot, left_parent)
     return m
@@ -522,9 +543,10 @@ def melee_base(name, left_hand=None):
     m = Model(name)
     m.bone("root")
     m.bone("body", "root")
-    m.bone("right_arm", "root", (0, 0, 0), (60, 8, 0))
+    right_rot, left_rot = ARM_ROT.get(name, ((60, 8, 0), (60, -10, 0)))
+    m.bone("right_arm", "root", (0, 0, 0), right_rot)
     if left_hand is not None:
-        m.bone("left_arm", "root", left_hand, (60, -10, 0))
+        m.bone("left_arm", "root", left_hand, left_rot or (60, -10, 0))
     return m
 
 
@@ -805,24 +827,114 @@ def a_bolt_tube_reload(knob_rel, hand, travel=4.5, up_deg=70, tilt=(-6, 0, -25),
     return anims
 
 
-def melee_anims(windup, swing, recovery, big=False):
+# Root keyframes of the melee swings, solved in screen space with tools/viewmodel_fit.py: the hand and blade follow
+# the slash as seen from the eye (wind-up at the right edge, a sweep across the screen, follow-through off the other
+# edge, recovery from below), while the forearms keep pointing back to the shoulders. Each entry is (position, rotation)
+# for: wind-up, three strike keys, follow-through, recovery.
+SWING_KEYS = {
+    "combat_knife": {
+        "swing": [
+            ((3.9, 7.4, 1.7), (22.3, -4.1, -19.7)),
+            ((0.8, 5.8, 0.9), (14.4, -41.8, 28.0)),
+            ((-9.1, 0.4, 0.3), (5.3, -64.6, 103.0)),
+            ((-14.8, -5.0, 1.7), (13.0, -69.1, 110.4)),
+            ((-16.0, -8.6, 3.2), (24.1, -71.9, 110.4)),
+            ((1.8, -7.0, 0.2), (-20.0, -24.1, 57.4)),
+        ],
+        "swing_alt": [
+            ((-13.7, -1.3, 3.2), (31.0, -12.7, 53.3)),
+            ((-11.6, 0.3, 1.4), (10.3, 14.8, 24.4)),
+            ((-2.4, 3.8, -0.4), (-8.1, 19.1, -35.6)),
+            ((5.3, 4.2, -0.2), (-4.9, 14.5, -57.6)),
+            ((9.8, 3.1, 0.4), (0.5, 11.1, -69.5)),
+            ((4.6, -6.0, -0.1), (-27.3, -13.3, -24.7)),
+        ],
+    },
+    "machete": {
+        "swing": [
+            ((5.1, 8.5, 1.1), (13.2, -18.7, -27.5)),
+            ((0.8, 6.7, 0.4), (2.7, -47.7, 23.0)),
+            ((-11.3, 1.9, 0.4), (60.4, -103.4, 47.0)),
+            ((-18.4, -4.0, 1.8), (68.7, -96.2, 51.1)),
+            ((-20.1, -8.0, 3.6), (73.3, -89.4, 55.9)),
+            ((0.2, -6.8, 3.0), (-22.9, -30.1, 36.7)),
+        ],
+        "swing_alt": [
+            ((-16.7, 0.2, 3.0), (22.7, -21.3, 46.5)),
+            ((-13.8, 1.8, 0.7), (-0.4, -1.0, 21.1)),
+            ((-2.0, 4.8, -1.7), (-17.0, -0.8, -40.1)),
+            ((7.4, 4.5, -1.1), (-10.5, -5.9, -62.1)),
+            ((12.5, 2.8, -0.1), (-3.3, -9.5, -74.6)),
+            ((4.4, -7.2, 1.2), (-42.5, -23.3, -37.7)),
+        ],
+    },
+    "fire_axe": {  # overhead chop
+        "swing": [
+            ((-0.4, 12.0, 2.8), (2.3, -9.1, -13.0)),
+            ((-3.7, 10.3, 0.8), (-9.4, -11.8, 0.0)),
+            ((-4.6, 0.4, -4.4), (-33.3, -11.7, 10.5)),
+            ((-3.4, -6.3, -3.8), (-42.5, -13.5, 5.8)),
+            ((-2.0, -16.0, -4.0), (-110.0, -14.0, 4.0)),  # head buried below the screen
+            ((8.9, -6.6, -0.9), (-34.0, -35.2, -24.0)),
+        ],
+    },
+    "baseball_bat": {  # two-handed horizontal swing
+        "swing": [
+            ((4.0, 9.4, 5.1), (5.2, -7.8, -28.1)),
+            ((1.4, 7.5, 1.7), (-12.1, -21.7, -0.8)),
+            ((-8.7, 2.0, -1.2), (-21.5, -20.1, 39.9)),
+            ((-22.6, -7.8, 0.5), (-12.3, -38.9, 110.9)),
+            ((-25.0, -12.0, 3.6), (0.5, -46.4, 111.8)),
+            ((2.2, -5.5, 0.8), (-37.7, -32.4, 7.2)),
+        ],
+    },
+}
+
+# Camera moves that accompany a swing (editor axes: +X lifts the view, +Y turns it left, +Z rolls it left), for the
+# same keys as SWING_KEYS. The view leans back with the wind-up, follows the blade across and dips on impact.
+SWING_CAMERA = {
+    "slash": [(1.0, -2.0, -2.5), (0.6, -1.0, -1.0), (-0.8, 2.2, 3.5), (-0.6, 3.0, 3.5), (-0.3, 2.6, 2.4), (0.2, 0.8, 0.6)],
+    "chop": [(3.0, -0.8, -2.0), (2.0, -0.3, -1.0), (-3.5, 0.6, 1.4), (-4.0, 0.8, 1.6), (-2.6, 0.6, 1.0), (-0.4, 0.2, 0.2)],
+}
+
+
+def swing_anim(name, keys, camera, cam_scale, windup, swing, recovery, dip=True):
+    """Melee swing: idle, wind-up, strike (the server hits at the start of the strike), follow-through, recovery."""
     w, s, r = windup / 20.0, swing / 20.0, recovery / 20.0
     L = w + s + r
-    a = Anim("swing", L)
-    raise_rot = (40, -30, 35) if not big else (55, -35, 40)
-    raise_pos = (4, 4, 3) if not big else (5, 6, 4)
-    hit_rot = (-75, 45, -35) if not big else (-95, 55, -40)
-    hit_pos = (-7, -5, -5) if not big else (-8, -8, -6)
-    a.key("root", "rotation", 0, Z, CR).key("root", "rotation", w, raise_rot, "linear")
-    a.key("root", "rotation", w + s, hit_rot, "linear").key("root", "rotation", L, Z, CR)
-    a.key("root", "position", 0, Z, CR).key("root", "position", w, raise_pos, "linear")
-    a.key("root", "position", w + s, hit_pos, "linear").key("root", "position", L, Z, CR)
+    times = [w * 0.85, w + s * 0.2, w + s * 0.55, w + s * 0.9, w + s + r * 0.2, w + s + r * 0.6]
+    a = Anim(name, L)
+    a.key("root", "position", 0, Z, CR).key("root", "rotation", 0, Z, CR)
+    a.key("camera", "rotation", 0, Z, CR)
+    for t, (pos, rot), cam in zip(times, keys, camera):
+        a.key("root", "position", t, pos, CR).key("root", "rotation", t, rot, CR)
+        a.key("camera", "rotation", t, tuple(v * cam_scale for v in cam), CR)
+    if dip:
+        # Drop the follow-through pose below the screen before recovering, so the blade does not cut back across.
+        pos, rot = keys[4]
+        a.key("root", "position", w + s + r * 0.38, (pos[0] * 0.7, pos[1] - 14, pos[2]), CR)
+        a.key("root", "rotation", w + s + r * 0.38, rot, CR)
+    a.key("root", "position", L, Z, CR).key("root", "rotation", L, Z, CR)
+    a.key("camera", "rotation", L, Z, CR)
+    return a
+
+
+def mirror_camera(cam):
+    return [(x, -y, -z) for x, y, z in cam]
+
+
+def melee_anims(name, windup, swing, recovery, cam_scale, chop=False):
+    keys = SWING_KEYS[name]
+    cam = SWING_CAMERA["chop" if chop else "slash"]
+    anims = [swing_anim("swing", keys["swing"], cam, cam_scale, windup, swing, recovery, dip=not chop)]
+    if "swing_alt" in keys:  # backhand, alternates with the forehand
+        anims.append(swing_anim("swing_alt", keys["swing_alt"], mirror_camera(cam), cam_scale, windup, swing, recovery))
     shove = Anim("shove", 0.5)
     shove.track("root", "rotation", [(0, Z), (0.12, (-20, 10, -10)), (0.5, Z)], CR)
     shove.track("root", "position", [(0, Z), (0.12, (-2, 0, -7)), (0.5, Z)], CR)
     draw = a_draw(0.5)
     draw.sounds = [(0.0, "zcombat:draw_blade")]
-    return [draw, a_inspect(2.6), a, shove]
+    return [draw, a_inspect(2.6), shove] + anims
 
 
 def gun_shove():
@@ -870,17 +982,18 @@ def main():
                       a_mag_reload(3.6, (0, -1.4, 7.0), mag_drop=10)]),
     }
     melee = {
-        "combat_knife": (combat_knife, (2, 2, 4, False)),
-        "machete": (machete, (4, 3, 7, False)),
-        "fire_axe": (fire_axe, (8, 3, 10, True)),
-        "baseball_bat": (baseball_bat, (5, 3, 7, True)),
+        # (windup, swing, recovery ticks as in the weapon json, camera strength, overhead chop)
+        "combat_knife": (combat_knife, (2, 2, 4, 0.6, False)),
+        "machete": (machete, (4, 3, 7, 0.9, False)),
+        "fire_axe": (fire_axe, (8, 3, 10, 1.2, True)),
+        "baseball_bat": (baseball_bat, (5, 3, 7, 1.3, False)),
     }
     for name, (fn, anims) in guns.items():
         write_model(fn())
         write_anims(name, anims)
     for name, (fn, timing) in melee.items():
         write_model(fn())
-        write_anims(name, melee_anims(*timing))
+        write_anims(name, melee_anims(name, *timing))
     print("generated", len(guns) + len(melee), "models")
 
 

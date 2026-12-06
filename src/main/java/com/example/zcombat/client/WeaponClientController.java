@@ -4,6 +4,7 @@ import com.example.zcombat.client.animation.AnimationPlayer;
 import com.example.zcombat.client.animation.AnimationPose;
 import com.example.zcombat.client.animation.BedrockAnimation;
 import com.example.zcombat.client.camera.CameraController;
+import com.example.zcombat.client.camera.AnimationCameraLink;
 import com.example.zcombat.client.camera.MovementCameraEffects;
 import com.example.zcombat.client.camera.CameraShakeManager;
 import com.example.zcombat.client.input.ModKeys;
@@ -47,6 +48,10 @@ public final class WeaponClientController {
 
     private final AnimationPlayer base = new AnimationPlayer();
     private final AnimationPlayer overlay = new AnimationPlayer();
+
+    {
+        base.setCueListener(id -> AnimationCameraLink.INSTANCE.onCue(id.getPath()));
+    }
     private AnimationPose pose = new AnimationPose();
 
     private int heldSlot = -1;
@@ -83,6 +88,8 @@ public final class WeaponClientController {
     private double swingStart = -10;
     private double swingLength = 0.5;
     private boolean queuedSwing;
+    /** Next swing uses the backhand animation (weapons that have one alternate forehand and backhand). */
+    private boolean backhandNext;
     private double shoveReady;
 
     // effects
@@ -108,6 +115,12 @@ public final class WeaponClientController {
 
     public float sprint() {
         return sprint;
+    }
+
+    /** Name of the animation on the base layer (draw, reload, inspect, swing...), or "" when idle. */
+    public String baseAnimationName() {
+        String n = base.currentName();
+        return n == null ? "" : n;
     }
 
     public AnimationPose pose() {
@@ -473,9 +486,16 @@ public final class WeaponClientController {
             }
             return;
         }
+        // Chained swings alternate forehand and backhand; a pause starts the next combo with a forehand again.
+        if (since > total + 0.6) {
+            backhandNext = false;
+        }
+        BedrockAnimation backhand = v.animation("swing_alt");
+        boolean useBackhand = backhandNext && backhand != null;
+        backhandNext = backhand != null && !useBackhand;
         swingStart = now;
         swingLength = total;
-        base.play(v.animation("swing"), now, (float) total, 0);
+        base.play(useBackhand ? backhand : v.animation("swing"), now, (float) total, 0);
         playLocal(p, m.heavy ? ModSounds.SWING_HEAVY.get() : ModSounds.SWING_LIGHT.get(), 0.8f, 1f);
         send(p, Action.MELEE, false, p.getYRot(), p.getXRot());
         if (p.isSprinting() && m.heavy) {

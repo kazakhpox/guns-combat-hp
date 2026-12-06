@@ -4,7 +4,6 @@ import com.example.zcombat.client.WeaponClientController;
 import com.example.zcombat.client.physics.SpringPhysics;
 import com.example.zcombat.client.physics.WeaponSwayHandler;
 import com.example.zcombat.common.config.GunStats;
-import com.example.zcombat.common.config.MeleeStats;
 import com.example.zcombat.common.config.WeaponStats;
 import com.example.zcombat.common.config.ZCombatClientConfig;
 import com.example.zcombat.common.item.weapon.AbstractCombatItem;
@@ -36,8 +35,6 @@ import org.jetbrains.annotations.Nullable;
 public final class CameraController {
     public static final CameraController INSTANCE = new CameraController();
 
-    private final SpringPhysics meleeRoll = new SpringPhysics(260f, 20f);
-    private final SpringPhysics meleeYaw = new SpringPhysics(260f, 22f);
     private final SpringPhysics kickPitch = new SpringPhysics(320f, 24f);
     private final SpringPhysics shoulderSide = SpringPhysics.critical(45f);
     private final SpringPhysics distance = SpringPhysics.critical(40f);
@@ -96,37 +93,21 @@ public final class CameraController {
         MovementCameraEffects move = MovementCameraEffects.INSTANCE;
         move.update(p, partial, dt, WeaponClientController.INSTANCE.adsEased(), movementOn);
 
-        // Melee swing roll / yaw follow the weapon phases (windup leans in, swing rolls through).
+        // Weapon animations drive the camera (reload tilts, swing arcs, bolt / magazine jolts).
         ItemStack stack = p.getMainHandItem();
         WeaponStats stats = stack.getItem() instanceof AbstractCombatItem item ? item.stats(true) : null;
-        meleeRoll.target = 0;
-        meleeYaw.target = 0;
-        if (stats instanceof MeleeStats m) {
-            float[] st = WeaponClientController.INSTANCE.meleeState(m);
-            switch ((int) st[0]) {
-                case 1 -> {
-                    meleeRoll.target = m.cameraRoll * 0.6f * st[1];
-                    meleeYaw.target = -m.cameraRoll * 0.25f * st[1];
-                }
-                case 2 -> {
-                    meleeRoll.target = -m.cameraRoll;
-                    meleeYaw.target = m.cameraRoll * 0.4f;
-                }
-                default -> {
-                }
-            }
-        }
-        meleeRoll.update(dt);
-        meleeYaw.update(dt);
+        WeaponClientController wc = WeaponClientController.INSTANCE;
+        AnimationCameraLink anim = AnimationCameraLink.INSTANCE;
+        anim.update(stats != null ? wc.pose() : null, wc.baseAnimationName(), stats, wc.adsEased(), dt);
         kickPitch.update(dt);
 
         CameraShakeManager shake = CameraShakeManager.INSTANCE;
         float landing = ZCombatClientConfig.LANDING_DIP.get() ? -WeaponSwayHandler.INSTANCE.landingOffset * 3.5f : 0f;
         // In the mirrored front view the camera faces the player, so pitch and roll offsets flip sign.
         float mirror = mc.options.getCameraType().isMirrored() ? -1f : 1f;
-        e.setPitch(e.getPitch() + shake.pitch + kickPitch.position + landing + move.pitch() * mirror);
-        e.setYaw(e.getYaw() + shake.yaw + meleeYaw.position + move.yaw());
-        e.setRoll(e.getRoll() + shake.roll + meleeRoll.position + move.roll() * mirror);
+        e.setPitch(e.getPitch() + shake.pitch + kickPitch.position + landing + (move.pitch() + anim.pitch()) * mirror);
+        e.setYaw(e.getYaw() + shake.yaw + move.yaw() + anim.yaw());
+        e.setRoll(e.getRoll() + shake.roll + (move.roll() + anim.roll()) * mirror);
 
         updateShoulderCamera(mc, p, e, stats != null, partial, dt);
     }

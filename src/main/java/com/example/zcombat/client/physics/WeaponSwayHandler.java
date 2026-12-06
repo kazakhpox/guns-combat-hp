@@ -2,6 +2,7 @@ package com.example.zcombat.client.physics;
 
 import com.example.zcombat.common.config.GunStats;
 import com.example.zcombat.common.config.ViewStats;
+import com.example.zcombat.client.camera.MovementCameraEffects;
 import com.example.zcombat.common.config.ZCombatClientConfig;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -70,7 +71,9 @@ public final class WeaponSwayHandler {
         swayPos.x.target = -strafe * 0.18f * k;
         swayPos.y.target = (float) Mth.clamp(-v.y * 0.05f, -0.04f, 0.04f) * k;
         swayPos.z.target = forward * 0.12f * k;
-        swayRot.z.target = roll + strafe * 18f * k;
+        // The weapon leans with the movement camera (strafe and turn roll), a little further than the head,
+        // so the hands and the view tilt together instead of fighting each other.
+        swayRot.z.target = roll + MovementCameraEffects.INSTANCE.roll() * 1.5f * swayCfg;
 
         // Jump / landing impulses.
         boolean onGround = p.onGround();
@@ -112,6 +115,12 @@ public final class WeaponSwayHandler {
         float s = g.visualKick * (steady ? 0.55f : 1f);
         kickPos.impulse((random.nextFloat() - 0.5f) * 0.05f * s, 0.03f * s, 0.75f * s);
         kickRot.impulse(110f * s, (random.nextFloat() - 0.5f) * 40f * s, (random.nextFloat() - 0.5f) * 70f * s);
+    }
+
+    /** A mechanical action in an animation (magazine seated, bolt closed...) jolts the weapon with the camera. */
+    public void onMechanicalJolt(float strength) {
+        kickPos.impulse(0f, -0.02f * strength, 0.25f * strength);
+        kickRot.impulse(-45f * strength, (random.nextFloat() - 0.5f) * 20f * strength, (random.nextFloat() - 0.5f) * 30f * strength);
     }
 
     public void onShove() {

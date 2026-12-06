@@ -12,6 +12,7 @@ public final class ZCombatClientConfig {
     public static final ForgeConfigSpec.DoubleValue CAMERA_DISTANCE;
     public static final ForgeConfigSpec.DoubleValue AIM_CAMERA_DISTANCE;
     public static final ForgeConfigSpec.DoubleValue CAMERA_SHAKE;
+    public static final ForgeConfigSpec.DoubleValue ANIMATION_CAMERA;
     public static final ForgeConfigSpec.BooleanValue MOVEMENT_CAMERA;
     public static final ForgeConfigSpec.BooleanValue MOVEMENT_CAMERA_THIRD_PERSON;
     public static final ForgeConfigSpec.DoubleValue STRAFE_ROLL;
@@ -35,6 +36,8 @@ public final class ZCombatClientConfig {
         CAMERA_DISTANCE = b.comment("Third-person camera distance").defineInRange("cameraDistance", 2.8, 1.0, 6.0);
         AIM_CAMERA_DISTANCE = b.comment("Third-person camera distance while aiming").defineInRange("aimCameraDistance", 2.0, 0.5, 6.0);
         CAMERA_SHAKE = b.comment("Camera shake intensity (0 disables)").defineInRange("cameraShake", 1.0, 0.0, 3.0);
+        ANIMATION_CAMERA = b.comment("How much the camera follows weapon animations: reloads, inspects, melee swings, bolt and pump jolts (0 disables)")
+                .defineInRange("animationCamera", 1.0, 0.0, 3.0);
         HEAD_BOB = b.comment("Procedural weapon bob intensity").defineInRange("headBob", 1.0, 0.0, 3.0);
         LANDING_DIP = b.comment("Camera dip when landing from a jump/fall").define("landingDip", true);
         b.pop();
